@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Run unit tests
-        run: node --test copylint/test/
+        run: node --test copylint/test/copy-lint.test.mjs
 
       - name: Run copylint on README and the clean fixture
         uses: ./copylint # zizmor: ignore[self-repository] actionlint rejects the $/ form
