@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: faberops/actions/copylint@cbde89fdc24818b09b6c692e6d4fe9aebab237d0 # v1.0.0
+      - uses: faberops/actions/copylint@cabf20ee56f520b2ee5f1a2c6b134d4f111fe48e # v1.0.1
         with:
           paths: |
             docs
