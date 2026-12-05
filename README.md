@@ -4,7 +4,7 @@ Reusable GitHub Actions for FaberOps repositories.
 
 ## copylint
 
-Fails the job when public prose breaks the FaberOps copy rules: banned place names, wrong brand spellings, the v2 labels, the old domain, and the forbidden dash and ellipsis characters. Markdown code blocks, inline code spans and URLs are not scanned. Add `copylint-disable-line` in a comment on a line to allow a legitimate quote of a banned term.
+Fails the job when public prose breaks the FaberOps copy rules: banned place names, wrong brand spellings, the v2 labels (release versions such as v2.4.7 are fine), the old domain, and the forbidden dash and ellipsis characters. Markdown code blocks, inline code spans and URLs are not scanned. Add `copylint-disable-line` in a comment on a line to allow a legitimate quote of a banned term.
 
 | Input | Default | Meaning |
 | --- | --- | --- |

@@ -49,6 +49,11 @@ test('catalog-v2, catalogs-v2 and faber-v2 rules fire', () => {
   assert.deepEqual(rules.slice(0, 3).sort(), ['catalog-v2', 'catalogs-v2', 'faber-v2']);
 });
 
+test('release versions such as Faber v2.4.7 are not labels', () => {
+  const result = lint(['clean/versions.md']);
+  assert.equal(result.code, 0);
+});
+
 test('old-domain rule fires bare and inside a URL', () => {
   const result = lint(['violations/old-domain.md']);
   assert.equal(result.code, 1);
