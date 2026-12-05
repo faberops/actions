@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+// copylint: gate public prose against the FaberOps copy rules.
+//
+// It fails on banned place names, wrong brand spellings, the v2 marketing labels, the
+// old domain and the forbidden dash and ellipsis characters. Every hit is printed as
+// file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
+// annotation.
+//
+// What is not scanned, and why:
+//   - code blocks and inline code spans in Markdown: they carry API names, not prose
+//   - URLs: a link target may legitimately contain a repository, a host or a version
+//     segment. The one exception is home-operations.com, the banned domain, which is
+//     flagged wherever it appears
+//   - lines carrying the copylint-disable-line marker, for legitimate quotes of a
+//     banned term
+//   - the three dots rule applies to prose-only extensions. In code files "..." is
+//     nearly always a spread or a shell glob, so the rule would fire on code
+//
+// Usage: node copy-lint.mjs [--root DIR] [--paths P...] [--extensions E...]
+//        [--exclude P...] [--prose-only-extensions E...]
+// Each option also reads COPYLINT_PATHS, COPYLINT_EXTENSIONS, COPYLINT_EXCLUDE and
+// COPYLINT_PROSE_ONLY_EXTENSIONS. Values may be separated by newlines or, for
+// extensions, commas. Flags win over the environment, the environment over defaults.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DISABLE_MARKER = 'copylint-disable-line';
+const SKIPPED_DIR_NAMES = new Set(['.git', 'node_modules']);
+
+const DEFAULTS = {
+  paths: '.',
+  extensions: '.md,.mdx',
+  exclude: '',
+  proseOnlyExtensions: '.md,.mdx',
+};
+
+const OPTIONS = {
+  '--root': 'root',
+  '--paths': 'paths',
+  '--extensions': 'extensions',
+  '--exclude': 'exclude',
+  '--prose-only-extensions': 'proseOnlyExtensions',
+};
+
+const ENV_NAMES = {
+  paths: 'COPYLINT_PATHS',
+  extensions: 'COPYLINT_EXTENSIONS',
+  exclude: 'COPYLINT_EXCLUDE',
+  proseOnlyExtensions: 'COPYLINT_PROSE_ONLY_EXTENSIONS',
+};
+
+const RULES = [
+  { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /\b(?:krakow|kraków|poland|polish)\b/gi },
+  { id: 'brand-faberops', message: 'write FaberOps', pattern: /\bFaberops\b/g },
+  { id: 'brand-cli-name', message: 'faberopsctl is not a product name', pattern: /\bfaberopsctl\b/gi },
+  { id: 'catalog-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s+v2\b/gi },
+  { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
+  { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b/gi },
+  { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
+  { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
+  { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
+  { id: 'ellipsis-character', message: 'ellipsis is not allowed', pattern: /\u2026/g },
+  { id: 'three-dots', message: 'three dots are not allowed in prose', pattern: /\.{3}/g, proseOnly: true },
+];
+
+const URL_PATTERN = /\b(?:https?|ftp|oci|git|ssh|mailto):[^\s"'<>()]+|\bwww\.[^\s"'<>()]+/g;
+
+const parseArgs = (argv) => {
+  const given = {};
+  let current = null;
+  for (const arg of argv) {
+    if (arg.startsWith('--')) {
+      if (!(arg in OPTIONS)) throw new Error(`unknown option ${arg}`);
+      current = OPTIONS[arg];
+      given[current] = given[current] ?? [];
+    } else if (current) {
+      given[current].push(arg);
+    } else {
+      throw new Error(`unexpected argument ${arg}`);
+    }
+  }
+  return given;
+};
+
+const splitList = (value, { commas }) =>
+  value
+    .split(commas ? /[\n,]/ : /\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+const resolveList = (given, key, { commas = false } = {}) => {
+  if (given[key] !== undefined) return given[key].flatMap((v) => splitList(v, { commas }));
+  const fromEnv = process.env[ENV_NAMES[key]];
+  if (fromEnv !== undefined && fromEnv.trim() !== '') return splitList(fromEnv, { commas });
+  return splitList(DEFAULTS[key], { commas });
+};
+
+const normalizeExtension = (ext) => (ext.startsWith('.') ? ext : `.${ext}`);
+
+const normalizePrefix = (value) => value.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+
+const blank = (text) => text.replace(/[^\n]/g, ' ');
+
+// Markdown code: fenced blocks and inline code spans are code, not prose. Blanking keeps
+// every character offset, so line and column numbers of the remaining text stay correct.
+const stripMarkdownCode = (text) => {
+  let out = text;
+  out = out.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\2[^\n]*$/gm, (block) => blank(block));
+  out = out.replace(/`+[^`\n]*`+/g, (span) => blank(span));
+  return out;
+};
+
+const escapeData = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+const main = () => {
+  const given = parseArgs(process.argv.slice(2));
+  const root = path.resolve(given.root?.[0] ?? process.cwd());
+  const roots = resolveList(given, 'paths').map(normalizePrefix);
+  const extensions = new Set(resolveList(given, 'extensions', { commas: true }).map(normalizeExtension));
+  const proseExtensions = new Set(resolveList(given, 'proseOnlyExtensions', { commas: true }).map(normalizeExtension));
+  const excludes = resolveList(given, 'exclude').map(normalizePrefix).filter((p) => p !== '');
+
+  const isExcluded = (rel) => excludes.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`));
+
+  const listFiles = (rel) => {
+    const abs = rel === '' || rel === '.' ? root : path.join(root, rel);
+    if (!fs.existsSync(abs)) {
+      console.error(`copylint: path not found, skipped: ${rel}`);
+      return [];
+    }
+    if (fs.statSync(abs).isFile()) return isExcluded(rel) ? [] : [rel];
+    const out = [];
+    const walk = (dirAbs, dirRel) => {
+      for (const entry of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+        if (SKIPPED_DIR_NAMES.has(entry.name)) continue;
+        const childRel = dirRel === '' ? entry.name : `${dirRel}/${entry.name}`;
+        if (isExcluded(childRel)) continue;
+        if (entry.isDirectory()) walk(path.join(dirAbs, entry.name), childRel);
+        else if (entry.isFile() && extensions.has(path.extname(entry.name))) out.push(childRel);
+      }
+    };
+    walk(abs, rel === '.' ? '' : rel);
+    return out;
+  };
+
+  const files = [...new Set(roots.flatMap(listFiles))];
+  const hits = [];
+
+  for (const rel of files) {
+    const raw = fs.readFileSync(path.join(root, rel), 'utf8');
+    const isProse = proseExtensions.has(path.extname(rel));
+    const isMarkdown = ['.md', '.mdx'].includes(path.extname(rel));
+    const text = isMarkdown ? stripMarkdownCode(raw) : raw;
+    const lines = text.split('\n');
+    const rawLines = raw.split('\n');
+    const lineStarts = [];
+    let offset = 0;
+    for (const line of lines) {
+      lineStarts.push(offset);
+      offset += line.length + 1;
+    }
+    const lineIndexOf = (index) => {
+      let lo = 0;
+      let hi = lineStarts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (lineStarts[mid] <= index) lo = mid;
+        else hi = mid - 1;
+      }
+      return lo;
+    };
+    const urls = [...text.matchAll(URL_PATTERN)].map((m) => [m.index, m.index + m[0].length]);
+    const inUrl = (index) => urls.some(([start, end]) => index >= start && index < end);
+
+    for (const rule of RULES) {
+      if (rule.proseOnly && !isProse) continue;
+      for (const match of text.matchAll(rule.pattern)) {
+        if (!rule.ignoreUrlExclusion && inUrl(match.index)) continue;
+        const lineIndex = lineIndexOf(match.index);
+        if (rawLines[lineIndex].includes(DISABLE_MARKER)) continue;
+        hits.push({
+          file: rel,
+          line: lineIndex + 1,
+          col: match.index - lineStarts[lineIndex] + 1,
+          rule: rule.id,
+          message: rule.message,
+        });
+      }
+    }
+  }
+
+  hits.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.col - b.col || a.rule.localeCompare(b.rule));
+
+  const annotate = process.env.GITHUB_ACTIONS === 'true';
+  for (const hit of hits) {
+    console.log(`${hit.file}:${hit.line}:${hit.col}:${hit.rule}`);
+    if (annotate) {
+      console.log(`::error file=${escapeProperty(hit.file)},line=${hit.line},col=${hit.col},title=${escapeProperty(`copylint ${hit.rule}`)}::${escapeData(hit.message)}`);
+    }
+  }
+
+  if (hits.length) {
+    const count = new Set(hits.map((h) => h.file)).size;
+    console.error(`copylint: ${hits.length} violation(s) in ${count} file(s)`);
+    process.exit(1);
+  }
+  console.log(`copylint: no violations in ${files.length} file(s)`);
+};
+
+try {
+  main();
+} catch (error) {
+  console.error(`copylint: ${error.message}`);
+  process.exit(2);
+}

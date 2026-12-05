@@ -1,0 +1,33 @@
+name: FaberOps copylint
+description: Fail when public prose breaks the FaberOps copy rules.
+author: FaberOps
+
+inputs:
+  paths:
+    description: Newline separated files or directories to scan, relative to the workspace.
+    required: false
+    default: "."
+  extensions:
+    description: Comma separated file extensions to scan inside directories.
+    required: false
+    default: ".md,.mdx"
+  exclude:
+    description: Newline separated path prefixes to skip.
+    required: false
+    default: ""
+  prose-only-extensions:
+    description: Comma separated extensions where the three dots rule applies.
+    required: false
+    default: ".md,.mdx"
+
+runs:
+  using: composite
+  steps:
+    - name: Run copylint
+      shell: bash
+      env:
+        COPYLINT_PATHS: ${{ inputs.paths }}
+        COPYLINT_EXTENSIONS: ${{ inputs.extensions }}
+        COPYLINT_EXCLUDE: ${{ inputs.exclude }}
+        COPYLINT_PROSE_ONLY_EXTENSIONS: ${{ inputs.prose-only-extensions }}
+      run: node "$GITHUB_ACTION_PATH/copy-lint.mjs"
