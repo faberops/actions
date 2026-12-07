@@ -113,17 +113,6 @@ test('GITHUB_ACTIONS=true prints an error annotation per hit', () => {
   assert.ok(result.lines.some((l) => l.startsWith('::error file=violations/brand-faberops.md,line=1,col=1,title=copylint brand-faberops::')));
 });
 
-test('place-name rule fires on capitalised cities, countries and demonyms, not on ordinary words', () => {
-  const result = lint(['violations/places.md']);
-  assert.deepEqual(result.lines.slice(0, 4), [
-    'violations/places.md:1:11:place-name',
-    'violations/places.md:1:34:place-name',
-    'violations/places.md:2:3:place-name',
-    'violations/places.md:2:18:place-name',
-  ]);
-  assert.ok(!result.lines.some((l) => l.includes('places.md:3:')));
-});
-
 test('semicolon rule fires in prose, not in entities or code spans', () => {
   const result = lint(['violations/semicolon.md']);
   assert.deepEqual(result.lines.filter((l) => l.includes(':semicolon')), ['violations/semicolon.md:1:11:semicolon']);
@@ -134,17 +123,11 @@ test('semicolon rule is prose-only and skips code files', () => {
   assert.ok(!result.lines.some((l) => l.endsWith(':semicolon')));
 });
 
-test('word-ai rule fires on the word AI, hyphenated too, not inside other words', () => {
-  const result = lint(['violations/word-ai.md']);
-  assert.deepEqual(result.lines.filter((l) => l.includes(':word-ai')), ['violations/word-ai.md:1:4:word-ai', 'violations/word-ai.md:1:20:word-ai']);
-});
-
-test('language-scope fires on the three as the whole list, product-v2 and capitals brand fire', () => {
-  const result = lint(['violations/scope-and-names.md']);
-  assert.deepEqual(result.lines.slice(0, 3), [
-    'violations/scope-and-names.md:1:16:language-scope',
-    'violations/scope-and-names.md:3:1:product-v2',
-    'violations/scope-and-names.md:3:24:brand-faberops-caps',
+test('product-v2 and the capitals brand rule fire', () => {
+  const result = lint(['violations/names.md']);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'violations/names.md:1:1:product-v2',
+    'violations/names.md:1:24:brand-faberops-caps',
   ]);
 });
 

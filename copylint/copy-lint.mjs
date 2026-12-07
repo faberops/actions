@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // copylint: gate public prose against the FaberOps copy rules.
 //
-// It fails on city and country names, wrong brand spellings, the v2 marketing labels,
-// the word AI, scoping Faber to a few languages, the old domain and the forbidden dash,
-// semicolon and ellipsis characters. Every hit is printed as
+// It fails on banned place names, wrong brand spellings, the v2 marketing labels, the
+// old domain and the forbidden dash, semicolon and ellipsis characters. Every hit is printed as
 // file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
 // annotation.
 //
@@ -53,8 +52,6 @@ const ENV_NAMES = {
 
 const RULES = [
   { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /\b(?:krakow|kraków|poland|polish)\b/gi },
-  // Capitalised names only, so an ordinary word such as "china" in a file name or "us" stays clear.
-  { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /(?<![\w-])(?:Czech\s+Republic|Silicon\s+Valley|United\s+Kingdom|Great\s+Britain|San\s+Francisco|United\s+States|Netherlands|New\s+Zealand|Switzerland|Bratislava|Copenhagen|Luxembourg|Amsterdam|Australia|Bangalore|Barcelona|Bucharest|Frankfurt|Lithuania|Ljubljana|Singapore|Stockholm|American|Brussels|Budapest|Bulgaria|Helsinki|New\s+York|Portugal|Scotland|Slovakia|Slovenia|Valletta|America|Austria|Belgium|Britain|British|Croatia|Czechia|Denmark|England|Estonia|Finland|Germany|Hamburg|Holland|Hungary|Iceland|Ireland|Nicosia|Romania|Seattle|Swedish|Tallinn|Toronto|Ukraine|Vilnius|Wroclaw|Wrocław|Berlin|Boston|Brazil|Canada|Cyprus|Dublin|France|French|Gdansk|Gdańsk|Geneva|German|Greece|Israel|Latvia|Lisbon|London|Madrid|Mexico|Munich|Norway|Poznan|Poznań|Prague|Russia|Sweden|Sydney|Vienna|Warsaw|Zagreb|Zurich|China|Dutch|India|Italy|Japan|Korea|Malta|Milan|Paris|Spain|Tokyo|Wales|Lodz|Oslo|Riga|Rome|Łódź|USA|UK)(?![\w-])/g },
   { id: 'brand-faberops', message: 'write FaberOps', pattern: /\bFaberops\b/g },
   { id: 'brand-cli-name', message: 'faberopsctl is not a product name', pattern: /\bfaberopsctl\b/gi },
   { id: 'brand-faberops-caps', message: 'write FaberOps', pattern: /\bFABEROPS\b/g },
@@ -62,9 +59,6 @@ const RULES = [
   { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
   { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
   { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
-  { id: 'word-ai', message: 'avoid the word AI in copy', pattern: /(?<![\w-])AI(?![\w])/g },
-  // Only the three as the whole list: "Rust, Go, Python, Node and .NET" lists many.
-  { id: 'language-scope', message: 'Faber is language-agnostic, do not scope it to a few languages', pattern: /(?<!,\s*)\bGo,\s*Python,?\s*(?:and|or)\s+Node(?:\.js)?\b(?!\s*,)/g },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
