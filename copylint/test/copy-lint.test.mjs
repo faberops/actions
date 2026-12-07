@@ -26,14 +26,21 @@ test('clean fixture passes with exit 0', () => {
   assert.match(result.lines.at(-1), /no violations in 1 file/);
 });
 
-test('place-name rule fires on city, country and demonym with columns', () => {
+test('place-name rule fires on cities and countries, not on languages', () => {
   const result = lint(['violations/place-name.md']);
   assert.equal(result.code, 1);
-  assert.deepEqual(result.lines.slice(0, 3), [
+  assert.deepEqual(result.lines.slice(0, 2), [
     'violations/place-name.md:1:12:place-name',
     'violations/place-name.md:2:3:place-name',
-    'violations/place-name.md:3:5:place-name',
   ]);
+  assert.ok(!result.lines.some((l) => l.includes('place-name.md:3:')), 'Polish is a language');
+});
+
+test('place-name skips time zones, locales, standards, hosts, languages and code', () => {
+  for (const file of ['violations/places.md', 'violations/places.astro']) {
+    const result = lint([file], ['--extensions', '.md,.astro']);
+    assert.deepEqual(result.lines.filter((l) => l.endsWith(':place-name')), [`${file}:1:11:place-name`, `${file}:1:34:place-name`]);
+  }
 });
 
 test('brand-faberops rule fires on the wrong spelling only', () => {
