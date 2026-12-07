@@ -113,6 +113,24 @@ test('GITHUB_ACTIONS=true prints an error annotation per hit', () => {
   assert.ok(result.lines.some((l) => l.startsWith('::error file=violations/brand-faberops.md,line=1,col=1,title=copylint brand-faberops::')));
 });
 
+test('semicolon rule fires in prose, not in entities or code spans', () => {
+  const result = lint(['violations/semicolon.md']);
+  assert.deepEqual(result.lines.filter((l) => l.includes(':semicolon')), ['violations/semicolon.md:1:11:semicolon']);
+});
+
+test('semicolon rule is prose-only and skips code files', () => {
+  const result = lint(['violations/code.ts'], ['--extensions', '.ts']);
+  assert.ok(!result.lines.some((l) => l.endsWith(':semicolon')));
+});
+
+test('product-v2 and the capitals brand rule fire', () => {
+  const result = lint(['violations/names.md']);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'violations/names.md:1:1:product-v2',
+    'violations/names.md:1:24:brand-faberops-caps',
+  ]);
+});
+
 test('an unknown option exits 2', () => {
   assert.equal(run(['--nope']).code, 2);
 });

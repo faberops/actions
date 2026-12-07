@@ -2,7 +2,7 @@
 // copylint: gate public prose against the FaberOps copy rules.
 //
 // It fails on banned place names, wrong brand spellings, the v2 marketing labels, the
-// old domain and the forbidden dash and ellipsis characters. Every hit is printed as
+// old domain and the forbidden dash, semicolon and ellipsis characters. Every hit is printed as
 // file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
 // annotation.
 //
@@ -13,8 +13,9 @@
 //     flagged wherever it appears
 //   - lines carrying the copylint-disable-line marker, for legitimate quotes of a
 //     banned term
-//   - the three dots rule applies to prose-only extensions. In code files "..." is
-//     nearly always a spread or a shell glob, so the rule would fire on code
+//   - the three dots and semicolon rules apply to prose-only extensions. In code files
+//     "..." is nearly always a spread or a shell glob and ";" ends a statement, so the
+//     rules would fire on code. An HTML entity such as &amp; is not a semicolon
 //
 // Usage: node copy-lint.mjs [--root DIR] [--paths P...] [--extensions E...]
 //        [--exclude P...] [--prose-only-extensions E...]
@@ -53,14 +54,17 @@ const RULES = [
   { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /\b(?:krakow|kraków|poland|polish)\b/gi },
   { id: 'brand-faberops', message: 'write FaberOps', pattern: /\bFaberops\b/g },
   { id: 'brand-cli-name', message: 'faberopsctl is not a product name', pattern: /\bfaberopsctl\b/gi },
+  { id: 'brand-faberops-caps', message: 'write FaberOps', pattern: /\bFABEROPS\b/g },
   { id: 'catalog-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s+v2\b(?!\.\d)/gi },
   { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
   { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
+  { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
   { id: 'ellipsis-character', message: 'ellipsis is not allowed', pattern: /\u2026/g },
   { id: 'three-dots', message: 'three dots are not allowed in prose', pattern: /\.{3}/g, proseOnly: true },
+  { id: 'semicolon', message: 'semicolons are not allowed in prose', pattern: /(?<!&#?\w{1,10});/g, proseOnly: true },
 ];
 
 const URL_PATTERN = /\b(?:https?|ftp|oci|git|ssh|mailto):[^\s"'<>()]+|\bwww\.[^\s"'<>()]+/g;
