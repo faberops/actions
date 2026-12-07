@@ -51,7 +51,10 @@ const ENV_NAMES = {
 };
 
 const RULES = [
-  { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /\b(?:krakow|kraków|poland|polish)\b/gi },
+  // Capitalised city and country names. A name joined to a slash, hyphen, underscore or
+  // dot is an identifier, not prose: time zones (Europe/Warsaw), locales (en-US, en_GB),
+  // standards (US-ASCII) and hosts. Languages and demonyms are not places and pass.
+  { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /(?<![\w./-])(?:Czech\s+Republic|Silicon\s+Valley|United\s+Kingdom|Great\s+Britain|San\s+Francisco|United\s+States|Netherlands|New\s+Zealand|Switzerland|Bratislava|Copenhagen|Luxembourg|Amsterdam|Australia|Bangalore|Barcelona|Bucharest|Frankfurt|Lithuania|Ljubljana|Singapore|Stockholm|Brussels|Budapest|Bulgaria|Helsinki|New\s+York|Portugal|Scotland|Slovakia|Slovenia|Valletta|America|Austria|Belgium|Britain|Croatia|Czechia|Denmark|England|Estonia|Finland|Germany|Hamburg|Holland|Hungary|Iceland|Ireland|Nicosia|Romania|Seattle|Tallinn|Toronto|Ukraine|Vilnius|Wroclaw|Wrocław|Berlin|Boston|Brazil|Canada|Cyprus|Dublin|France|Gdansk|Gdańsk|Geneva|Greece|Israel|Krakow|Kraków|Latvia|Lisbon|London|Madrid|Mexico|Munich|Norway|Poland|Poznan|Poznań|Prague|Russia|Sweden|Sydney|Vienna|Warsaw|Zagreb|Zurich|China|India|Italy|Japan|Korea|Malta|Milan|Paris|Spain|Tokyo|Wales|Lodz|Oslo|Riga|Rome|Łódź|USA|UK|US)(?![\w/-]|\.\w)/g },
   { id: 'brand-faberops', message: 'write FaberOps', pattern: /\bFaberops\b/g },
   { id: 'brand-cli-name', message: 'faberopsctl is not a product name', pattern: /\bfaberopsctl\b/gi },
   { id: 'brand-faberops-caps', message: 'write FaberOps', pattern: /\bFABEROPS\b/g },
@@ -107,12 +110,17 @@ const blank = (text) => text.replace(/[^\n]/g, ' ');
 
 // Markdown code: fenced blocks and inline code spans are code, not prose. Blanking keeps
 // every character offset, so line and column numbers of the remaining text stay correct.
+const stripInlineCode = (text) => text.replace(/`+[^`\n]*`+/g, (span) => blank(span));
+
 const stripMarkdownCode = (text) => {
   let out = text;
   out = out.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\2[^\n]*$/gm, (block) => blank(block));
   out = out.replace(/`+[^`\n]*`+/g, (span) => blank(span));
   return out;
 };
+
+// HTML-like files: <code> and <pre> elements are code, not prose. Blanked like Markdown code.
+const stripHtmlCode = (text) => text.replace(/<(code|pre)\b[^>]*>[\s\S]*?<\/\1>/gi, (block) => blank(block));
 
 const escapeData = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
@@ -155,7 +163,8 @@ const main = () => {
     const raw = fs.readFileSync(path.join(root, rel), 'utf8');
     const isProse = proseExtensions.has(path.extname(rel));
     const isMarkdown = ['.md', '.mdx'].includes(path.extname(rel));
-    const text = isMarkdown ? stripMarkdownCode(raw) : raw;
+    // Code is not prose in any file: Markdown fences and backtick spans, <code> and <pre>.
+    const text = stripHtmlCode(isMarkdown ? stripMarkdownCode(raw) : stripInlineCode(raw));
     const lines = text.split('\n');
     const rawLines = raw.split('\n');
     const lineStarts = [];
