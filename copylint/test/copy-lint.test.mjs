@@ -138,6 +138,52 @@ test('product-v2 and the capitals brand rule fire', () => {
   ]);
 });
 
+// One line per phrase in violations/company-size.md, in the same order. The first six
+// fire wherever they appear, the rest only when the sentence frames them as us.
+const companySizePhrases = [
+  'solo founder',
+  'single founder',
+  'sole founder',
+  'one-man company',
+  'one-person company',
+  'ONE-PERSON COMPANY',
+  'we are a small team',
+  "we're a small-team shop",
+  'our tiny team',
+  'FaberOps is a one-person shop',
+  'we are one-man',
+  'our single-person outfit',
+];
+
+for (const [index, phrase] of companySizePhrases.entries()) {
+  test(`company-size rule fires on "${phrase}"`, () => {
+    const result = lint(['violations/company-size.md']);
+    assert.equal(result.code, 1);
+    const hits = result.lines.filter((line) => line.endsWith(':company-size'));
+    assert.equal(hits.length, companySizePhrases.length);
+    const line = `violations/company-size.md:${index + 1}:`;
+    assert.equal(hits.filter((hit) => hit.startsWith(line)).length, 1, `expected one company-size hit on line ${index + 1} for "${phrase}"`);
+  });
+}
+
+// One line per sentence in clean/company-size.md, in the same order.
+const companySizePassing = [
+  'a sentence about the work',
+  'Faber is built for small teams',
+  'your tiny team can run it',
+  'a one-person platform team',
+  'small-team clusters',
+  'day-one manifest',
+];
+
+for (const [index, sentence] of companySizePassing.entries()) {
+  test(`company-size rule passes "${sentence}"`, () => {
+    const result = lint(['clean/company-size.md']);
+    assert.equal(result.code, 0);
+    assert.ok(!result.lines.some((hit) => hit.startsWith(`clean/company-size.md:${index + 1}:`)));
+  });
+}
+
 test('an unknown option exits 2', () => {
   assert.equal(run(['--nope']).code, 2);
 });

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // copylint: gate public prose against the FaberOps copy rules.
 //
-// It fails on banned place names, wrong brand spellings, the v2 marketing labels, the
-// old domain and the forbidden dash, semicolon and ellipsis characters. Every hit is printed as
+// It fails on banned place names, wrong brand spellings, the v2 marketing labels, company
+// size framing, the old domain and the forbidden dash, semicolon and ellipsis characters.
+// Every hit is printed as
 // file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
 // annotation.
 //
@@ -27,6 +28,7 @@ import path from 'node:path';
 
 const DISABLE_MARKER = 'copylint-disable-line';
 const SKIPPED_DIR_NAMES = new Set(['.git', 'node_modules']);
+const COMPANY_SIZE_MESSAGE = 'do not describe FaberOps by its size, describe the work instead';
 
 const DEFAULTS = {
   paths: '.',
@@ -62,6 +64,13 @@ const RULES = [
   { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
   { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
   { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
+  // Company size framing. Whole words only, hyphen or space, any case: "day-one manifest"
+  // and "someone" are not matches. A phrase that names a founder or a company is framing
+  // by size wherever it appears.
+  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /\b(?:solo[- ]founder|single[- ]founder|sole[- ]founder|one[- ]person[- ]company|one[- ]man[- ]company|one[- ]woman[- ]company)\b/gi },
+  // The size words that can also describe the reader's team are flagged only when the
+  // sentence frames them as us, after "we are", "we're", "our" or "FaberOps is".
+  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /(?<=\b(?:we are|we['\u2019]re|our|FaberOps is)\b[^.!?\n]{0,40}?)\b(?:small[- ]team|tiny[- ]team|one[- ]person|one[- ]man|one[- ]woman|single[- ]person)\b(?![- ]company\b)/gi },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
