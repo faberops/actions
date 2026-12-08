@@ -1,9 +1,12 @@
-FaberOps is the one person company in the EU behind Faber.
-FaberOps is a one-person company.
 The solo founder wrote the operator.
 The single founder wrote the operator.
-A one-man show, the copy said.
-The small team ships every week.
-A small-team shop, the copy said.
-The tiny-team label, hyphenated.
-A ONE-PERSON shop, shouted in capitals.
+The sole founder wrote the operator.
+A one-man company, the copy said.
+A one-person company, the copy said.
+A ONE-PERSON COMPANY, shouted in capitals.
+We are a small team.
+We're a small-team shop.
+Our tiny team ships every week.
+FaberOps is a one-person shop.
+We are one-man, the copy said.
+Our single-person outfit, the copy said.
