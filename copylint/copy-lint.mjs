@@ -65,7 +65,7 @@ const RULES = [
   { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
   // Company size framing. Whole words only, hyphen or space, any case: "day-one manifest"
   // and "someone" are not matches.
-  { id: 'company-size', message: 'do not describe FaberOps by its size, describe the work instead', pattern: /\b(?:one[- ]person|one[- ]man|one[- ]woman|single[- ]person|solo[- ]founder|single[- ]founder|sole[- ]founder|small team|tiny team)\b/gi },
+  { id: 'company-size', message: 'do not describe FaberOps by its size, describe the work instead', pattern: /\b(?:one[- ]person|one[- ]man|one[- ]woman|single[- ]person|solo[- ]founder|single[- ]founder|sole[- ]founder|small[- ]team|tiny[- ]team)\b/gi },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },

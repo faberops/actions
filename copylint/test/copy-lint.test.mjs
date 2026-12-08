@@ -146,6 +146,8 @@ const companySizePhrases = [
   'single founder',
   'one-man',
   'small team',
+  'small-team',
+  'tiny-team',
   'ONE-PERSON',
 ];
 
