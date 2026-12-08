@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // copylint: gate public prose against the FaberOps copy rules.
 //
-// It fails on banned place names, wrong brand spellings, the v2 marketing labels, the
-// old domain and the forbidden dash, semicolon and ellipsis characters. Every hit is printed as
+// It fails on banned place names, wrong brand spellings, the v2 marketing labels, company
+// size framing, the old domain and the forbidden dash, semicolon and ellipsis characters.
+// Every hit is printed as
 // file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
 // annotation.
 //
@@ -62,6 +63,9 @@ const RULES = [
   { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
   { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
   { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
+  // Company size framing. Whole words only, hyphen or space, any case: "day-one manifest"
+  // and "someone" are not matches.
+  { id: 'company-size', message: 'do not describe FaberOps by its size, describe the work instead', pattern: /\b(?:one[- ]person|one[- ]man|one[- ]woman|single[- ]person|solo[- ]founder|single[- ]founder|sole[- ]founder|small team|tiny team)\b/gi },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },

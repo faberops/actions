@@ -138,6 +138,35 @@ test('product-v2 and the capitals brand rule fire', () => {
   ]);
 });
 
+// One line per phrase in violations/company-size.md, in the same order.
+const companySizePhrases = [
+  'one person company',
+  'one-person',
+  'solo founder',
+  'single founder',
+  'one-man',
+  'small team',
+  'ONE-PERSON',
+];
+
+for (const [index, phrase] of companySizePhrases.entries()) {
+  test(`company-size rule fires on "${phrase}"`, () => {
+    const result = lint(['violations/company-size.md']);
+    assert.equal(result.code, 1);
+    const hits = result.lines.filter((line) => line.endsWith(':company-size'));
+    assert.equal(hits.length, companySizePhrases.length);
+    assert.ok(
+      hits.some((hit) => hit.startsWith(`violations/company-size.md:${index + 1}:`)),
+      `no company-size hit on line ${index + 1} for "${phrase}"`,
+    );
+  });
+}
+
+test('company-size rule passes a sentence about the work and day-one manifest', () => {
+  const result = lint(['clean/company-size.md']);
+  assert.equal(result.code, 0);
+});
+
 test('an unknown option exits 2', () => {
   assert.equal(run(['--nope']).code, 2);
 });
