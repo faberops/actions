@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +21,16 @@ const run = (args, env = {}) => {
 };
 
 const lint = (paths, extra = []) => run(['--root', fixtures, '--paths', ...paths, ...extra]);
+
+const lintInline = (content) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'copylint-'));
+  try {
+    writeFileSync(path.join(dir, 'sample.md'), content);
+    return run(['--root', dir, '--paths', 'sample.md']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 test('clean fixture passes with exit 0', () => {
   const result = lint(['clean/clean.md']);
@@ -184,35 +196,46 @@ for (const [index, sentence] of companySizePassing.entries()) {
   });
 }
 
+test('faber-mention fixtures fail on violations and pass on clean examples', () => {
+  const bad = lint(['violations/faber-mention.md']);
+  assert.equal(bad.code, 1);
+  assert.deepEqual(bad.lines, [
+    'violations/faber-mention.md:1:9:faber-mention',
+    'violations/faber-mention.md:3:6:faber-mention',
+    'violations/faber-mention.md:6:1:faber-mention',
+    'violations/faber-mention.md:9:1:faber-mention',
+  ]);
+  const good = lint(['clean/faber-mention.md']);
+  assert.equal(good.code, 0);
+});
+
 const faberMentionViolations = [
-  { label: 'comment @faber review', location: 'violations/faber-mention.md:1:9:faber-mention' },
-  { label: '`@faber fix <instruction>` in a code span', location: 'violations/faber-mention.md:3:6:faber-mention' },
-  { label: '@faber fix in a fenced block', location: 'violations/faber-mention.md:6:1:faber-mention' },
-  { label: '@Faber review', location: 'violations/faber-mention.md:9:1:faber-mention' },
+  { label: 'comment @faber review', content: 'comment @faber review\n', location: 'sample.md:1:9:faber-mention' },
+  { label: '`@faber fix <instruction>` in a code span', content: '`@faber fix <instruction>`\n', location: 'sample.md:1:2:faber-mention' },
+  { label: '@faber fix in a fenced block', content: '```sh\n@faber fix\n```\n', location: 'sample.md:2:1:faber-mention' },
+  { label: '@Faber review', content: '@Faber review\n', location: 'sample.md:1:1:faber-mention' },
 ];
 
-for (const { label, location } of faberMentionViolations) {
+for (const { label, content, location } of faberMentionViolations) {
   test(`faber-mention rule fires on ${label}`, () => {
-    const result = lint(['violations/faber-mention.md']);
+    const result = lintInline(content);
     assert.equal(result.code, 1);
-    const hits = result.lines.filter((line) => line.endsWith(':faber-mention'));
-    assert.equal(hits.length, faberMentionViolations.length);
-    assert.ok(hits.includes(location), `expected ${location} in ${hits.join(', ')}`);
+    assert.deepEqual(result.lines, [location]);
   });
 }
 
 const faberMentionPassing = [
-  { label: '@faberops-bot review', line: 1 },
-  { label: 'noreply@faberops.dev', line: 3 },
-  { label: 'user@faber.example', line: 5 },
-  { label: '@faberops', line: 7 },
+  '@faberops-bot review',
+  'noreply@faberops.dev',
+  'user@faber.example',
+  '@faberops',
 ];
 
-for (const { label, line } of faberMentionPassing) {
-  test(`faber-mention rule passes "${label}"`, () => {
-    const result = lint(['clean/faber-mention.md']);
+for (const sample of faberMentionPassing) {
+  test(`faber-mention rule passes "${sample}"`, () => {
+    const result = lintInline(`${sample}\n`);
     assert.equal(result.code, 0);
-    assert.ok(!result.lines.some((hit) => hit.startsWith(`clean/faber-mention.md:${line}:`)));
+    assert.match(result.lines.at(-1), /no violations in 1 file/);
   });
 }
 
