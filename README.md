@@ -47,20 +47,27 @@ Output is `file:line:col:rule`. The exit code is 1 when there are violations. In
 
 ## commitcheck
 
-Fails a pull request when the pull request title or any commit subject is not a Conventional Commit, or when any commit is not signed and verified by GitHub. Accepted types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`, with an optional scope in parentheses and an optional `!` before `: `. Commits signed by GitHub, including Dependabot (`chore(deps): ...`) and GitHub Apps committing through the API, pass when their subjects and pull request title follow Conventional Commits.
+Fails a pull request or merge group when the pull request title or any commit subject is not a Conventional Commit, when any commit is not signed and verified by GitHub, or when the pull request head SHA or metadata changes during the check. Accepted types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`, with an optional scope in parentheses and an optional `!` before `: `. Commits signed by GitHub, including Dependabot (`chore(deps): ...`) and GitHub Apps committing through the API, pass when their subjects and pull request title follow Conventional Commits.
+
+Run `commitcheck` from a workflow controlled on the default branch (`pull_request_target` and `merge_group`), not from a `pull_request` workflow that the pull request can edit. Do not check out pull request code in that workflow. Setting `status-context` binds the result as a commit status on the exact head SHA being evaluated (`pull_request.head.sha` or `merge_group.head_sha`). Enabling a GitHub merge queue and requiring the `Commit check` status check on the default branch ensures the current pull request title is enforced at merge time on a fresh merge-group SHA, rather than relying on an asynchronous rerun after a title edit.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `token` | `${{ github.token }}` | GitHub token with `pull-requests: read` permission |
+| `token` | `${{ github.token }}` | GitHub token with `pull-requests: read`, `statuses: write` when `status-context` is set, and `contents: read` on `merge_group` |
+| `head-sha` | event head SHA | Expected head commit SHA to verify (`pull_request.head.sha` or `merge_group.head_sha`) |
+| `status-context` | empty | Commit status context to post on the verified head SHA |
 
 ```yaml
 on:
-  pull_request:
+  pull_request_target:
     types:
       - opened
       - synchronize
       - reopened
       - edited
+  merge_group:
+    types:
+      - checks_requested
 
 permissions: {}
 
@@ -69,22 +76,26 @@ jobs:
     name: Commit check
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: read
+      statuses: write
     steps:
-      - uses: faberops/actions/commitcheck@52daef908a50e1656ddb92b0321ea048c6adcc9c # v1.1.0
+      - uses: faberops/actions/commitcheck@<release-sha> # <release-tag>
+        with:
+          status-context: Commit check
 ```
 
-Pin the full commit SHA of a release tag, as above.
+Pin the full commit SHA of a release tag that includes `commitcheck`.
 
 ### Run locally
 
 Node 22 or newer, no dependencies:
 
 ```sh
-node commitcheck/commit-check.mjs --repo faberops/actions --pr 1
+node commitcheck/commit-check.mjs --repo faberops/actions --pr 1 --head-sha <40-hex-sha>
 ```
 
-Output is `target:rule: message`. The exit code is 0 when clean, 1 on violations and 2 on usage or API errors. Inside GitHub Actions each violation is also an error annotation.
+Output is `target:rule: message`. The exit code is 0 when clean, 1 on violations and 2 on usage, consistency or API errors. Inside GitHub Actions each violation is also an error annotation.
 
 ## License
 

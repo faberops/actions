@@ -1,12 +1,20 @@
 name: FaberOps commitcheck
-description: Fail when a pull request has unsigned commits or non-Conventional Commit subjects or title.
+description: Fail when a pull request or merge group has unsigned commits or non-Conventional Commit subjects or title.
 author: FaberOps
 
 inputs:
   token:
-    description: GitHub token with pull-requests read permission.
+    description: GitHub token with pull-requests read permission, statuses write when status-context is set, and contents read on merge_group.
     required: false
     default: ${{ github.token }}
+  head-sha:
+    description: Expected head commit SHA to verify. Defaults to the event pull_request.head.sha or merge_group.head_sha.
+    required: false
+    default: ''
+  status-context:
+    description: Optional commit status context to report on the verified head SHA.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -15,4 +23,6 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        COMMITCHECK_HEAD_SHA: ${{ inputs.head-sha }}
+        COMMITCHECK_STATUS_CONTEXT: ${{ inputs.status-context }}
       run: node "$GITHUB_ACTION_PATH/commit-check.mjs"
