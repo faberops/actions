@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,16 @@ const run = (args, env = {}) => {
 };
 
 const lint = (paths, extra = []) => run(['--root', fixtures, '--paths', ...paths, ...extra]);
+
+const lintMarkdown = (text) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'copylint-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'sample.md'), `${text}\n`);
+    return run(['--root', dir, '--paths', 'sample.md']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 test('clean fixture passes with exit 0', () => {
   const result = lint(['clean/clean.md']);
@@ -170,17 +181,13 @@ for (const [index, phrase] of companySizePhrases.entries()) {
 const companySizePassing = fs
   .readFileSync(path.join(fixtures, 'clean/company-size.md'), 'utf8')
   .split('\n')
-  .map((sentence, index) => ({ line: index + 1, sentence: sentence.trim() }))
-  .filter(({ sentence }) => sentence !== '');
+  .map((line) => line.trim())
+  .filter(Boolean);
 
-for (const { line, sentence } of companySizePassing) {
+for (const sentence of companySizePassing) {
   test(`company-size rule passes "${sentence}"`, () => {
-    const result = lint(['clean/company-size.md']);
-    assert.notEqual(result.code, 2);
-    assert.deepEqual(
-      result.lines.filter((hit) => hit.startsWith(`clean/company-size.md:${line}:`)),
-      [],
-    );
+    const result = lintMarkdown(sentence);
+    assert.equal(result.code, 0, result.lines.join('\n'));
   });
 }
 
