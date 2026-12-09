@@ -184,6 +184,38 @@ for (const [index, sentence] of companySizePassing.entries()) {
   });
 }
 
+const faberMentionViolations = [
+  { label: 'comment @faber review', location: 'violations/faber-mention.md:1:9:faber-mention' },
+  { label: '`@faber fix <instruction>` in a code span', location: 'violations/faber-mention.md:3:6:faber-mention' },
+  { label: '@faber fix in a fenced block', location: 'violations/faber-mention.md:6:1:faber-mention' },
+  { label: '@Faber review', location: 'violations/faber-mention.md:9:1:faber-mention' },
+];
+
+for (const { label, location } of faberMentionViolations) {
+  test(`faber-mention rule fires on ${label}`, () => {
+    const result = lint(['violations/faber-mention.md']);
+    assert.equal(result.code, 1);
+    const hits = result.lines.filter((line) => line.endsWith(':faber-mention'));
+    assert.equal(hits.length, faberMentionViolations.length);
+    assert.ok(hits.includes(location), `expected ${location} in ${hits.join(', ')}`);
+  });
+}
+
+const faberMentionPassing = [
+  { label: '@faberops-bot review', line: 1 },
+  { label: 'noreply@faberops.dev', line: 3 },
+  { label: 'user@faber.example', line: 5 },
+  { label: '@faberops', line: 7 },
+];
+
+for (const { label, line } of faberMentionPassing) {
+  test(`faber-mention rule passes "${label}"`, () => {
+    const result = lint(['clean/faber-mention.md']);
+    assert.equal(result.code, 0);
+    assert.ok(!result.lines.some((hit) => hit.startsWith(`clean/faber-mention.md:${line}:`)));
+  });
+}
+
 test('an unknown option exits 2', () => {
   assert.equal(run(['--nope']).code, 2);
 });

@@ -2,13 +2,15 @@
 // copylint: gate public prose against the FaberOps copy rules.
 //
 // It fails on banned place names, wrong brand spellings, the v2 marketing labels, company
-// size framing, the old domain and the forbidden dash, semicolon and ellipsis characters.
-// Every hit is printed as
+// size framing, @faber mentions, the old domain and the forbidden dash, semicolon and
+// ellipsis characters. Every hit is printed as
 // file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
 // annotation.
 //
 // What is not scanned, and why:
-//   - code blocks and inline code spans in Markdown: they carry API names, not prose
+//   - code blocks and inline code spans in Markdown: they carry API names, not prose. The
+//     one exception is @faber mentions, which are flagged in code too because readers copy
+//     those commands into comments
 //   - URLs: a link target may legitimately contain a repository, a host or a version
 //     segment. The one exception is home-operations.com, the banned domain, which is
 //     flagged wherever it appears
@@ -71,6 +73,9 @@ const RULES = [
   // The size words that can also describe the reader's team are flagged only when the
   // sentence frames them as us, after "we are", "we're", "our" or "FaberOps is".
   { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /(?<=\b(?:we are|we['\u2019]re|our|FaberOps is)\b[^.!?\n]{0,40}?)\b(?:small[- ]team|tiny[- ]team|one[- ]person|one[- ]man|one[- ]woman|single[- ]person)\b(?![- ]company\b)/gi },
+  // @faber is an unrelated account. Flagged in code spans and blocks too because readers
+  // copy those commands into comments. Longer handles and email addresses pass.
+  { id: 'faber-mention', message: 'do not mention @faber, use @faberops-bot instead', pattern: /(?<![\w.+-])@faber(?![\w-]|\.\w)/gi, includeCode: true },
   { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
   { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
   { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
@@ -192,13 +197,17 @@ const main = () => {
       }
       return lo;
     };
-    const urls = [...text.matchAll(URL_PATTERN)].map((m) => [m.index, m.index + m[0].length]);
-    const inUrl = (index) => urls.some(([start, end]) => index >= start && index < end);
+    const findUrls = (input) => [...input.matchAll(URL_PATTERN)].map((m) => [m.index, m.index + m[0].length]);
+    const urls = findUrls(text);
+    const rawUrls = findUrls(raw);
+    const inUrl = (index, ranges) => ranges.some(([start, end]) => index >= start && index < end);
 
     for (const rule of RULES) {
       if (rule.proseOnly && !isProse) continue;
-      for (const match of text.matchAll(rule.pattern)) {
-        if (!rule.ignoreUrlExclusion && inUrl(match.index)) continue;
+      const source = rule.includeCode ? raw : text;
+      const urlRanges = rule.includeCode ? rawUrls : urls;
+      for (const match of source.matchAll(rule.pattern)) {
+        if (!rule.ignoreUrlExclusion && inUrl(match.index, urlRanges)) continue;
         const lineIndex = lineIndexOf(match.index);
         if (rawLines[lineIndex].includes(DISABLE_MARKER)) continue;
         hits.push({
