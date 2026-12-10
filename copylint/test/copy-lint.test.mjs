@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -23,14 +23,16 @@ const run = (args, env = {}) => {
 const lint = (paths, extra = []) => run(['--root', fixtures, '--paths', ...paths, ...extra]);
 
 const lintInline = (content) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'copylint-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'copylint-'));
   try {
-    writeFileSync(path.join(dir, 'sample.md'), content);
+    fs.writeFileSync(path.join(dir, 'sample.md'), content);
     return run(['--root', dir, '--paths', 'sample.md']);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 };
+
+const lintMarkdown = (text) => lintInline(`${text}\n`);
 
 test('clean fixture passes with exit 0', () => {
   const result = lint(['clean/clean.md']);
@@ -178,21 +180,16 @@ for (const [index, phrase] of companySizePhrases.entries()) {
   });
 }
 
-// One line per sentence in clean/company-size.md, in the same order.
-const companySizePassing = [
-  'a sentence about the work',
-  'Faber is built for small teams',
-  'your tiny team can run it',
-  'a one-person platform team',
-  'small-team clusters',
-  'day-one manifest',
-];
+const companySizePassing = fs
+  .readFileSync(path.join(fixtures, 'clean/company-size.md'), 'utf8')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter(Boolean);
 
-for (const [index, sentence] of companySizePassing.entries()) {
+for (const sentence of companySizePassing) {
   test(`company-size rule passes "${sentence}"`, () => {
-    const result = lint(['clean/company-size.md']);
-    assert.equal(result.code, 0);
-    assert.ok(!result.lines.some((hit) => hit.startsWith(`clean/company-size.md:${index + 1}:`)));
+    const result = lintMarkdown(sentence);
+    assert.equal(result.code, 0, result.lines.join('\n'));
   });
 }
 

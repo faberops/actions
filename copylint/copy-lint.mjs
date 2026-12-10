@@ -31,6 +31,9 @@ import path from 'node:path';
 const DISABLE_MARKER = 'copylint-disable-line';
 const SKIPPED_DIR_NAMES = new Set(['.git', 'node_modules']);
 const COMPANY_SIZE_MESSAGE = 'do not describe FaberOps by its size, describe the work instead';
+const SELF_SUBJECT_COPULA = String.raw`\b(?:we[ \t]+are|we['\u2019]re|FaberOps[ \t]+is)(?:[ \t]+(?:still|just|only|currently|now|not|really|truly|intentionally|deliberately|proudly)){0,2}(?:[ \t]+(?:a|an|the))?(?:[ \t]+(?:very|really|quite|pretty|super|extremely)){0,2}[ \t]+`;
+const SELF_SUBJECT_POSSESSIVE = String.raw`\bour(?:[ \t]+(?:own|very|really|quite|pretty|super|extremely)){0,2}[ \t]+`;
+const SELF_SIZE_WORD = String.raw`\b(?:small[- ]team|tiny[- ]team|one[- ]person|one[- ]man|one[- ]woman|single[- ]person)\b(?![- ]company\b)`;
 
 const DEFAULTS = {
   paths: '.',
@@ -70,9 +73,10 @@ const RULES = [
   // and "someone" are not matches. A phrase that names a founder or a company is framing
   // by size wherever it appears.
   { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /\b(?:solo[- ]founder|single[- ]founder|sole[- ]founder|one[- ]person[- ]company|one[- ]man[- ]company|one[- ]woman[- ]company)\b/gi },
-  // The size words that can also describe the reader's team are flagged only when the
-  // sentence frames them as us, after "we are", "we're", "our" or "FaberOps is".
-  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /(?<=\b(?:we are|we['\u2019]re|our|FaberOps is)\b[^.!?\n]{0,40}?)\b(?:small[- ]team|tiny[- ]team|one[- ]person|one[- ]man|one[- ]woman|single[- ]person)\b(?![- ]company\b)/gi },
+  // The size words that can also describe the reader's team are flagged only when they
+  // directly describe us after "we are", "we're", "our" or "FaberOps is", not when the
+  // sentence talks about another team.
+  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: new RegExp(`(?<=${SELF_SUBJECT_COPULA}|${SELF_SUBJECT_POSSESSIVE})${SELF_SIZE_WORD}`, 'gi') },
   // @faber is an unrelated account. Flagged in code spans and blocks too because readers
   // copy those commands into comments. Longer handles and email addresses pass.
   { id: 'faber-mention', message: 'do not mention @faber, use @faberops-bot instead', pattern: /(?<![\w.+-])@faber(?![\w-]|\.\w)/gi, includeCode: true },
