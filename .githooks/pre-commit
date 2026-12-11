@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if ! command -v biome >/dev/null 2>&1; then
+  echo 'Install the Biome 2.6.10 binary for your platform as biome on PATH:' >&2
+  echo 'https://github.com/biomejs/biome/releases/tag/%40biomejs/biome%402.6.10' >&2
+  exit 1
+fi
+
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+cd "$snapshot"
+
+biome ci --error-on-warnings copylint
+node --test copylint/test/copy-lint.test.mjs
+node copylint/copy-lint.mjs --root . --paths README.md AGENTS.md copylint/test/fixtures/clean

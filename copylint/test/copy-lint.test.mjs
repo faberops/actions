@@ -17,16 +17,18 @@ const run = (args, env = {}) => {
     encoding: 'utf8',
     env: { ...clean, ...env },
   });
-  return { code: result.status, lines: result.stdout.split('\n').filter(Boolean), stderr: result.stderr };
+  const output = result.stdout.split('\n').filter(Boolean);
+  const lines = output.map((line) => /^(.*:\d+:\d+:[a-z0-9-]+) /.exec(line)?.[1] ?? line);
+  return { code: result.status, lines, output, stderr: result.stderr };
 };
 
 const lint = (paths, extra = []) => run(['--root', fixtures, '--paths', ...paths, ...extra]);
 
-const lintInline = (content) => {
+const lintInline = (content, env) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'copylint-'));
   try {
     fs.writeFileSync(path.join(dir, 'sample.md'), content);
-    return run(['--root', dir, '--paths', 'sample.md']);
+    return run(['--root', dir, '--paths', 'sample.md'], env);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -53,7 +55,10 @@ test('place-name rule fires on cities and countries, not on languages', () => {
 test('place-name skips time zones, locales, standards, hosts, languages and code', () => {
   for (const file of ['violations/places.md', 'violations/places.astro']) {
     const result = lint([file], ['--extensions', '.md,.astro']);
-    assert.deepEqual(result.lines.filter((l) => l.endsWith(':place-name')), [`${file}:1:11:place-name`, `${file}:1:34:place-name`]);
+    assert.deepEqual(
+      result.lines.filter((l) => l.endsWith(':place-name')),
+      [`${file}:1:11:place-name`, `${file}:1:34:place-name`],
+    );
   }
 });
 
@@ -128,15 +133,30 @@ test('environment variables configure the run and flags win', () => {
   assert.equal(overridden.code, 0);
 });
 
-test('GITHUB_ACTIONS=true prints an error annotation per hit', () => {
-  const result = run(['--root', fixtures, '--paths', 'violations/brand-faberops.md'], { GITHUB_ACTIONS: 'true' });
+test('local output includes guidance and the matched text', () => {
+  const result = lint(['violations/brand-faberops.md']);
   assert.equal(result.code, 1);
-  assert.ok(result.lines.some((l) => l.startsWith('::error file=violations/brand-faberops.md,line=1,col=1,title=copylint brand-faberops::')));
+  assert.deepEqual(result.output, [
+    'violations/brand-faberops.md:1:1:brand-faberops write FaberOps (matched "Faberops")',
+  ]);
+});
+
+test('multiline matches stay on one line locally and in GitHub Actions annotations', () => {
+  const result = lintInline('New\t\nYork\n', { GITHUB_ACTIONS: 'true' });
+  assert.equal(result.code, 1);
+  const detail = 'city and country names are not allowed, use EU where a region is needed (matched "New\\t\\nYork")';
+  assert.deepEqual(result.output, [
+    `sample.md:1:1:place-name ${detail}`,
+    `::error file=sample.md,line=1,col=1,title=copylint place-name::${detail}`,
+  ]);
 });
 
 test('semicolon rule fires in prose, not in entities or code spans', () => {
   const result = lint(['violations/semicolon.md']);
-  assert.deepEqual(result.lines.filter((l) => l.includes(':semicolon')), ['violations/semicolon.md:1:11:semicolon']);
+  assert.deepEqual(
+    result.lines.filter((l) => l.includes(':semicolon')),
+    ['violations/semicolon.md:1:11:semicolon'],
+  );
 });
 
 test('semicolon rule is prose-only and skips code files', () => {
@@ -176,7 +196,11 @@ for (const [index, phrase] of companySizePhrases.entries()) {
     const hits = result.lines.filter((line) => line.endsWith(':company-size'));
     assert.equal(hits.length, companySizePhrases.length);
     const line = `violations/company-size.md:${index + 1}:`;
-    assert.equal(hits.filter((hit) => hit.startsWith(line)).length, 1, `expected one company-size hit on line ${index + 1} for "${phrase}"`);
+    assert.equal(
+      hits.filter((hit) => hit.startsWith(line)).length,
+      1,
+      `expected one company-size hit on line ${index + 1} for "${phrase}"`,
+    );
   });
 }
 
@@ -208,8 +232,16 @@ test('faber-mention fixtures fail on violations and pass on clean examples', () 
 
 const faberMentionViolations = [
   { label: 'comment @faber review', content: 'comment @faber review\n', location: 'sample.md:1:9:faber-mention' },
-  { label: '`@faber fix <instruction>` in a code span', content: '`@faber fix <instruction>`\n', location: 'sample.md:1:2:faber-mention' },
-  { label: '@faber fix in a fenced block', content: '```sh\n@faber fix\n```\n', location: 'sample.md:2:1:faber-mention' },
+  {
+    label: '`@faber fix <instruction>` in a code span',
+    content: '`@faber fix <instruction>`\n',
+    location: 'sample.md:1:2:faber-mention',
+  },
+  {
+    label: '@faber fix in a fenced block',
+    content: '```sh\n@faber fix\n```\n',
+    location: 'sample.md:2:1:faber-mention',
+  },
   { label: '@Faber review', content: '@Faber review\n', location: 'sample.md:1:1:faber-mention' },
 ];
 
@@ -221,12 +253,7 @@ for (const { label, content, location } of faberMentionViolations) {
   });
 }
 
-const faberMentionPassing = [
-  '@faberops-bot review',
-  'noreply@faberops.dev',
-  'user@faber.example',
-  '@faberops',
-];
+const faberMentionPassing = ['@faberops-bot review', 'noreply@faberops.dev', 'user@faber.example', '@faberops'];
 
 for (const sample of faberMentionPassing) {
   test(`faber-mention rule passes "${sample}"`, () => {
@@ -235,6 +262,29 @@ for (const sample of faberMentionPassing) {
     assert.match(result.lines.at(-1), /no violations in 1 file/);
   });
 }
+
+test('missing CLI paths exit 2 before scanning any valid paths', () => {
+  const result = lint(['missing.md', 'violations', 'another-missing']);
+  assert.equal(result.code, 2);
+  assert.deepEqual(result.output, []);
+  assert.match(result.stderr, /paths not found: "missing\.md", "another-missing"/);
+});
+
+test('a missing environment path exits 2', () => {
+  const result = run(['--root', fixtures], { COPYLINT_PATHS: 'not-present' });
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /paths not found: "not-present"/);
+});
+
+test('a missing root exits 2', () => {
+  const result = run(['--root', path.join(fixtures, 'not-present')]);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /root is not a directory: .*not-present/);
+});
+
+test('an empty --paths list exits 2', () => {
+  assert.equal(run(['--paths']).code, 2);
+});
 
 test('an unknown option exits 2', () => {
   assert.equal(run(['--nope']).code, 2);

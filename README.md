@@ -45,7 +45,9 @@ Node 22 or newer, no dependencies:
 node copylint/copy-lint.mjs --root . --paths docs README.md --exclude docs/generated
 ```
 
-Output is `file:line:col:rule`. The exit code is 1 when there are violations. Inside GitHub Actions each hit is also an error annotation.
+Each violation starts with `file:line:col:rule`, followed by guidance and the quoted match. Line breaks and control characters in the match are escaped. Inside GitHub Actions each hit is also an error annotation with the same guidance and match.
+
+The exit code is 0 for no violations, 1 for violations, and 2 for invalid options or missing paths.
 
 ## License
 

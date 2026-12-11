@@ -24,14 +24,28 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install Biome
+        env:
+          BIOME_VERSION: "2.6.10"
+          BIOME_SHA256: "9a81ccc455f1705939cd3220f8b5bc77cd726e2ab81cb7e9e60ecf1b1421bfc6"
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "${RUNNER_TEMP}/biome" "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%40${BIOME_VERSION}/biome-linux-x64"
+          echo "${BIOME_SHA256}  ${RUNNER_TEMP}/biome" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/biome"
+
+      - name: Check JavaScript
+        run: '"${RUNNER_TEMP}/biome" ci --error-on-warnings copylint'
+
       - name: Run unit tests
         run: node --test copylint/test/copy-lint.test.mjs
 
-      - name: Run copylint on README and the clean fixture
+      - name: Run copylint on contributor docs and clean fixtures
         uses: ./copylint # zizmor: ignore[self-repository] actionlint rejects the $/ form
         with:
           paths: |
             README.md
+            AGENTS.md
             copylint/test/fixtures/clean
 
   workflows:
@@ -59,5 +73,16 @@ jobs:
       - name: Run actionlint
         run: '"${RUNNER_TEMP}/actionlint" -color'
 
+      - name: Install zizmor
+        env:
+          ZIZMOR_VERSION: "1.32.0"
+          ZIZMOR_SHA256: "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b"
+        run: |
+          set -euo pipefail
+          archive="zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${archive}" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/${archive}"
+          echo "${ZIZMOR_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" zizmor
+
       - name: Run zizmor
-        run: pipx run zizmor==1.32.0 --pedantic --no-online-audits .github copylint/action.yml
+        run: '"${RUNNER_TEMP}/zizmor" --pedantic --no-online-audits .github copylint/action.yml'

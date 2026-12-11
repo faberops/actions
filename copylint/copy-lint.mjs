@@ -4,7 +4,7 @@
 // It fails on banned place names, wrong brand spellings, the v2 marketing labels, company
 // size framing, @faber mentions, the old domain and the forbidden dash, semicolon and
 // ellipsis characters. Every hit is printed as
-// file:line:col:rule. When GITHUB_ACTIONS is true each hit also becomes an ::error
+// file:line:col:rule followed by guidance and the match. In GitHub Actions it also becomes an ::error
 // annotation.
 //
 // What is not scanned, and why:
@@ -61,31 +61,72 @@ const RULES = [
   // Capitalised city and country names. A name joined to a slash, hyphen, underscore or
   // dot is an identifier, not prose: time zones (Europe/Warsaw), locales (en-US, en_GB),
   // standards (US-ASCII) and hosts. Languages and demonyms are not places and pass.
-  { id: 'place-name', message: 'city and country names are not allowed, use EU where a region is needed', pattern: /(?<![\w./-])(?:Czech\s+Republic|Silicon\s+Valley|United\s+Kingdom|Great\s+Britain|San\s+Francisco|United\s+States|Netherlands|New\s+Zealand|Switzerland|Bratislava|Copenhagen|Luxembourg|Amsterdam|Australia|Bangalore|Barcelona|Bucharest|Frankfurt|Lithuania|Ljubljana|Singapore|Stockholm|Brussels|Budapest|Bulgaria|Helsinki|New\s+York|Portugal|Scotland|Slovakia|Slovenia|Valletta|America|Austria|Belgium|Britain|Croatia|Czechia|Denmark|England|Estonia|Finland|Germany|Hamburg|Holland|Hungary|Iceland|Ireland|Nicosia|Romania|Seattle|Tallinn|Toronto|Ukraine|Vilnius|Wroclaw|Wrocław|Berlin|Boston|Brazil|Canada|Cyprus|Dublin|France|Gdansk|Gdańsk|Geneva|Greece|Israel|Krakow|Kraków|Latvia|Lisbon|London|Madrid|Mexico|Munich|Norway|Poland|Poznan|Poznań|Prague|Russia|Sweden|Sydney|Vienna|Warsaw|Zagreb|Zurich|China|India|Italy|Japan|Korea|Malta|Milan|Paris|Spain|Tokyo|Wales|Lodz|Oslo|Riga|Rome|Łódź|USA|UK|US)(?![\w/-]|\.\w)/g },
+  {
+    id: 'place-name',
+    message: 'city and country names are not allowed, use EU where a region is needed',
+    pattern:
+      /(?<![\w./-])(?:Czech\s+Republic|Silicon\s+Valley|United\s+Kingdom|Great\s+Britain|San\s+Francisco|United\s+States|Netherlands|New\s+Zealand|Switzerland|Bratislava|Copenhagen|Luxembourg|Amsterdam|Australia|Bangalore|Barcelona|Bucharest|Frankfurt|Lithuania|Ljubljana|Singapore|Stockholm|Brussels|Budapest|Bulgaria|Helsinki|New\s+York|Portugal|Scotland|Slovakia|Slovenia|Valletta|America|Austria|Belgium|Britain|Croatia|Czechia|Denmark|England|Estonia|Finland|Germany|Hamburg|Holland|Hungary|Iceland|Ireland|Nicosia|Romania|Seattle|Tallinn|Toronto|Ukraine|Vilnius|Wroclaw|Wrocław|Berlin|Boston|Brazil|Canada|Cyprus|Dublin|France|Gdansk|Gdańsk|Geneva|Greece|Israel|Krakow|Kraków|Latvia|Lisbon|London|Madrid|Mexico|Munich|Norway|Poland|Poznan|Poznań|Prague|Russia|Sweden|Sydney|Vienna|Warsaw|Zagreb|Zurich|China|India|Italy|Japan|Korea|Malta|Milan|Paris|Spain|Tokyo|Wales|Lodz|Oslo|Riga|Rome|Łódź|USA|UK|US)(?![\w/-]|\.\w)/g,
+  },
   { id: 'brand-faberops', message: 'write FaberOps', pattern: /\bFaberops\b/g },
-  { id: 'brand-cli-name', message: 'faberopsctl is not a product name', pattern: /\bfaberopsctl\b/gi },
+  { id: 'brand-cli-name', message: 'write faberctl for the CLI', pattern: /\bfaberopsctl\b/gi },
   { id: 'brand-faberops-caps', message: 'write FaberOps', pattern: /\bFABEROPS\b/g },
-  { id: 'catalog-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s+v2\b(?!\.\d)/gi },
-  { id: 'catalogs-v2', message: 'do not label the catalog v2', pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi },
-  { id: 'faber-v2', message: 'do not label Faber v2', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
-  { id: 'product-v2', message: 'do not label a product v2', pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi },
+  {
+    id: 'catalog-v2',
+    message: 'write Catalog, or use the full release version',
+    pattern: /\bcatalogs?\s+v2\b(?!\.\d)/gi,
+  },
+  {
+    id: 'catalogs-v2',
+    message: 'write Catalog, or use the full release version',
+    pattern: /\bcatalogs?\s*\(\s*v2\s*\)/gi,
+  },
+  { id: 'faber-v2', message: 'write Faber, or use the full release version', pattern: /\bfaber\s+v2\b(?!\.\d)/gi },
+  {
+    id: 'product-v2',
+    message: 'use the product name without v2, or use the full release version',
+    pattern: /\b(?:proba|(?:shadow\s+)?scorecard)\s+v2\b(?!\.\d)/gi,
+  },
   // Company size framing. Whole words only, hyphen or space, any case: "day-one manifest"
   // and "someone" are not matches. A phrase that names a founder or a company is framing
   // by size wherever it appears.
-  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: /\b(?:solo[- ]founder|single[- ]founder|sole[- ]founder|one[- ]person[- ]company|one[- ]man[- ]company|one[- ]woman[- ]company)\b/gi },
+  {
+    id: 'company-size',
+    message: COMPANY_SIZE_MESSAGE,
+    pattern:
+      /\b(?:solo[- ]founder|single[- ]founder|sole[- ]founder|one[- ]person[- ]company|one[- ]man[- ]company|one[- ]woman[- ]company)\b/gi,
+  },
   // The size words that can also describe the reader's team are flagged only when they
   // directly describe us after "we are", "we're", "our" or "FaberOps is", not when the
   // sentence talks about another team.
-  { id: 'company-size', message: COMPANY_SIZE_MESSAGE, pattern: new RegExp(`(?<=${SELF_SUBJECT_COPULA}|${SELF_SUBJECT_POSSESSIVE})${SELF_SIZE_WORD}`, 'gi') },
+  {
+    id: 'company-size',
+    message: COMPANY_SIZE_MESSAGE,
+    pattern: new RegExp(`(?<=${SELF_SUBJECT_COPULA}|${SELF_SUBJECT_POSSESSIVE})${SELF_SIZE_WORD}`, 'gi'),
+  },
   // @faber is an unrelated account. Flagged in code spans and blocks too because readers
   // copy those commands into comments. Longer handles and email addresses pass.
-  { id: 'faber-mention', message: 'do not mention @faber, use @faberops-bot instead', pattern: /(?<![\w.+-])@faber(?![\w-]|\.\w)/gi, includeCode: true },
-  { id: 'old-domain', message: 'the old domain must not appear', pattern: /home-operations\.com/gi, ignoreUrlExclusion: true },
-  { id: 'em-dash', message: 'em dash is not allowed', pattern: /\u2014/g },
-  { id: 'en-dash', message: 'en dash is not allowed', pattern: /\u2013/g },
-  { id: 'ellipsis-character', message: 'ellipsis is not allowed', pattern: /\u2026/g },
-  { id: 'three-dots', message: 'three dots are not allowed in prose', pattern: /\.{3}/g, proseOnly: true },
-  { id: 'semicolon', message: 'semicolons are not allowed in prose', pattern: /(?<!&#?\w{1,10});/g, proseOnly: true },
+  {
+    id: 'faber-mention',
+    message: 'do not mention @faber, use @faberops-bot instead',
+    pattern: /(?<![\w.+-])@faber(?![\w-]|\.\w)/gi,
+    includeCode: true,
+  },
+  {
+    id: 'old-domain',
+    message: 'use faberops.dev for FaberOps links',
+    pattern: /home-operations\.com/gi,
+    ignoreUrlExclusion: true,
+  },
+  { id: 'em-dash', message: 'replace the em dash with a comma or start a new sentence', pattern: /\u2014/g },
+  { id: 'en-dash', message: 'use a hyphen in a compound or write to in a range', pattern: /\u2013/g },
+  { id: 'ellipsis-character', message: 'finish the sentence or remove the ellipsis', pattern: /\u2026/g },
+  { id: 'three-dots', message: 'finish the sentence or remove the three dots', pattern: /\.{3}/g, proseOnly: true },
+  {
+    id: 'semicolon',
+    message: 'split the sentence or join the clauses with a conjunction',
+    pattern: /(?<!&#?\w{1,10});/g,
+    proseOnly: true,
+  },
 ];
 
 const URL_PATTERN = /\b(?:https?|ftp|oci|git|ssh|mailto):[^\s"'<>()]+|\bwww\.[^\s"'<>()]+/g;
@@ -149,16 +190,23 @@ const main = () => {
   const roots = resolveList(given, 'paths').map(normalizePrefix);
   const extensions = new Set(resolveList(given, 'extensions', { commas: true }).map(normalizeExtension));
   const proseExtensions = new Set(resolveList(given, 'proseOnlyExtensions', { commas: true }).map(normalizeExtension));
-  const excludes = resolveList(given, 'exclude').map(normalizePrefix).filter((p) => p !== '');
+  const excludes = resolveList(given, 'exclude')
+    .map(normalizePrefix)
+    .filter((p) => p !== '');
 
   const isExcluded = (rel) => excludes.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`));
 
+  if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`root is not a directory: ${JSON.stringify(root)}`);
+  }
+  if (roots.length === 0) throw new Error('at least one path is required');
+  const missing = roots.filter((rel) => !fs.existsSync(path.join(root, rel)));
+  if (missing.length) {
+    throw new Error(`paths not found: ${missing.map((rel) => JSON.stringify(rel)).join(', ')}`);
+  }
+
   const listFiles = (rel) => {
-    const abs = rel === '' || rel === '.' ? root : path.join(root, rel);
-    if (!fs.existsSync(abs)) {
-      console.error(`copylint: path not found, skipped: ${rel}`);
-      return [];
-    }
+    const abs = path.join(root, rel);
     if (fs.statSync(abs).isFile()) return isExcluded(rel) ? [] : [rel];
     const out = [];
     const walk = (dirAbs, dirRel) => {
@@ -220,6 +268,7 @@ const main = () => {
           col: match.index - lineStarts[lineIndex] + 1,
           rule: rule.id,
           message: rule.message,
+          match: match[0],
         });
       }
     }
@@ -229,9 +278,16 @@ const main = () => {
 
   const annotate = process.env.GITHUB_ACTIONS === 'true';
   for (const hit of hits) {
-    console.log(`${hit.file}:${hit.line}:${hit.col}:${hit.rule}`);
+    const match = JSON.stringify(hit.match).replace(
+      /[\p{Cc}\p{Cf}\u2028\u2029]/gu,
+      (char) => `\\u{${char.codePointAt(0).toString(16)}}`,
+    );
+    const detail = `${hit.message} (matched ${match})`;
+    console.log(`${hit.file}:${hit.line}:${hit.col}:${hit.rule} ${detail}`);
     if (annotate) {
-      console.log(`::error file=${escapeProperty(hit.file)},line=${hit.line},col=${hit.col},title=${escapeProperty(`copylint ${hit.rule}`)}::${escapeData(hit.message)}`);
+      console.log(
+        `::error file=${escapeProperty(hit.file)},line=${hit.line},col=${hit.col},title=${escapeProperty(`copylint ${hit.rule}`)}::${escapeData(detail)}`,
+      );
     }
   }
 
