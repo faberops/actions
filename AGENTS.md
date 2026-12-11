@@ -4,12 +4,13 @@ Reusable GitHub Actions for FaberOps repositories. Today there is one, `copylint
 
 ## Commands
 
-Node 22 or newer.
+Node 22 or newer. Install the standalone [Biome 2.6.10 binary](https://github.com/biomejs/biome/releases/tag/%40biomejs/biome%402.6.10) for your platform as `biome` on `PATH`. Run `git config core.hooksPath .githooks` to check the staged snapshot before each commit.
 
 | Goal | Run |
 |---|---|
+| JavaScript lint and format | `biome ci --error-on-warnings copylint` |
 | Tests | `node --test copylint/test/copy-lint.test.mjs` |
-| The self check CI runs | `node copylint/copy-lint.mjs --root . --paths README.md copylint/test/fixtures/clean` |
+| The self check CI runs | `node copylint/copy-lint.mjs --root . --paths README.md AGENTS.md copylint/test/fixtures/clean` |
 | Workflows and the action | `actionlint` and `zizmor --pedantic --no-online-audits .github copylint/action.yml` |
 
 ## Conventions
